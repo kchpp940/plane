@@ -42,6 +42,8 @@ export enum EIssuesStoreType {
   TEAM_PROJECT_WORK_ITEMS = "TEAM_PROJECT_WORK_ITEMS",
 }
 
+export type TIssueRiskLevels = "high" | "medium" | "low" | "none";
+
 export type TBaseIssue = {
   id: string;
   sequence_id: number;
@@ -50,6 +52,8 @@ export type TBaseIssue = {
 
   state_id: string | null;
   priority: TIssuePriorities | null;
+  risk_level: TIssueRiskLevels;
+  blocked_reason: string | null;
   label_ids: string[];
   assignee_ids: string[];
   estimate_point: string | null;
@@ -141,6 +145,7 @@ export type TBulkIssueProperties = Pick<
   TIssue,
   | "state_id"
   | "priority"
+  | "risk_level"
   | "label_ids"
   | "assignee_ids"
   | "start_date"

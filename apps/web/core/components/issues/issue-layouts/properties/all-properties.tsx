@@ -15,7 +15,7 @@ import { Paperclip } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 import { LinkIcon, StartDatePropertyIcon, ViewsIcon, DueDatePropertyIcon } from "@plane/propel/icons";
 import { Tooltip } from "@plane/propel/tooltip";
-import type { TIssue, IIssueDisplayProperties, TIssuePriorities } from "@plane/types";
+import type { TIssue, IIssueDisplayProperties, TIssuePriorities, TIssueRiskLevels } from "@plane/types";
 // ui
 import {
   cn,
@@ -32,6 +32,7 @@ import { EstimateDropdown } from "@/components/dropdowns/estimate";
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { ModuleDropdown } from "@/components/dropdowns/module/dropdown";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
+import { RiskLevelDropdown } from "@/components/dropdowns/risk-level";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 // hooks
 import { useProjectEstimates } from "@/hooks/store/estimates";
@@ -113,6 +114,10 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
 
   const handlePriority = async (value: TIssuePriorities) => {
     if (updateIssue) await updateIssue(issue.project_id, issue.id, { priority: value });
+  };
+
+  const handleRiskLevel = async (value: TIssueRiskLevels) => {
+    if (updateIssue) await updateIssue(issue.project_id, issue.id, { risk_level: value });
   };
 
   const handleLabel = async (ids: string[]) => {
@@ -216,6 +221,20 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
           <PriorityDropdown
             value={issue?.priority}
             onChange={handlePriority}
+            disabled={isReadOnly}
+            buttonVariant="border-without-text"
+            renderByDefault={isMobile}
+            showTooltip
+          />
+        </div>
+      </WithDisplayPropertiesHOC>
+
+      {/* risk level */}
+      <WithDisplayPropertiesHOC displayProperties={displayProperties} displayPropertyKey="risk_level">
+        <div className="h-5" onFocus={handleEventPropagation} onClick={handleEventPropagation}>
+          <RiskLevelDropdown
+            value={issue?.risk_level}
+            onChange={handleRiskLevel}
             disabled={isReadOnly}
             buttonVariant="border-without-text"
             renderByDefault={isMobile}

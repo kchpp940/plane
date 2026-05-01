@@ -110,6 +110,14 @@ class Issue(ProjectBaseModel):
         ("low", "Low"),
         ("none", "None"),
     )
+
+    RISK_LEVEL_CHOICES = (
+        ("high", "High"),
+        ("medium", "Medium"),
+        ("low", "Low"),
+        ("none", "None"),
+    )
+
     parent = models.ForeignKey(
         "self",
         on_delete=models.CASCADE,
@@ -166,6 +174,17 @@ class Issue(ProjectBaseModel):
         related_name="issue_type",
         null=True,
         blank=True,
+    )
+    risk_level = models.CharField(
+        max_length=30,
+        choices=RISK_LEVEL_CHOICES,
+        verbose_name="Issue Risk Level",
+        default="none",
+    )
+    blocked_reason = models.TextField(
+        verbose_name="Blocked Reason",
+        blank=True,
+        null=True,
     )
 
     issue_objects = IssueManager()
@@ -675,6 +694,13 @@ class IssueVersion(ProjectBaseModel):
         ("none", "None"),
     )
 
+    RISK_LEVEL_CHOICES = (
+        ("high", "High"),
+        ("medium", "Medium"),
+        ("low", "Low"),
+        ("none", "None"),
+    )
+
     parent = models.UUIDField(blank=True, null=True)
     state = models.UUIDField(blank=True, null=True)
     estimate_point = models.UUIDField(blank=True, null=True)
@@ -684,6 +710,17 @@ class IssueVersion(ProjectBaseModel):
         choices=PRIORITY_CHOICES,
         verbose_name="Issue Priority",
         default="none",
+    )
+    risk_level = models.CharField(
+        max_length=30,
+        choices=RISK_LEVEL_CHOICES,
+        verbose_name="Issue Risk Level",
+        default="none",
+    )
+    blocked_reason = models.TextField(
+        verbose_name="Blocked Reason",
+        blank=True,
+        null=True,
     )
     start_date = models.DateField(null=True, blank=True)
     target_date = models.DateField(null=True, blank=True)
@@ -746,6 +783,8 @@ class IssueVersion(ProjectBaseModel):
                 estimate_point=issue.estimate_point_id,
                 name=issue.name,
                 priority=issue.priority,
+                risk_level=issue.risk_level,
+                blocked_reason=issue.blocked_reason,
                 start_date=issue.start_date,
                 target_date=issue.target_date,
                 assignees=list(IssueAssignee.objects.filter(issue=issue).values_list("assignee_id", flat=True)),

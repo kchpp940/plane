@@ -130,6 +130,17 @@ def filter_priority(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
+def filter_risk_level(params, issue_filter, method, prefix=""):
+    if method == "GET":
+        risk_levels = [item for item in params.get("risk_level").split(",") if item != "null"]
+        if len(risk_levels) and "" not in risk_levels:
+            issue_filter[f"{prefix}risk_level__in"] = risk_levels
+    else:
+        if params.get("risk_level", None) and len(params.get("risk_level")) and params.get("risk_level") != "null":
+            issue_filter[f"{prefix}risk_level__in"] = params.get("risk_level")
+    return issue_filter
+
+
 def filter_parent(params, issue_filter, method, prefix=""):
     if method == "GET":
         parents = [item for item in params.get("parent").split(",") if item != "null"]
@@ -433,6 +444,7 @@ def issue_filters(query_params, method, prefix=""):
         "state_group": filter_state_group,
         "estimate_point": filter_estimate_point,
         "priority": filter_priority,
+        "risk_level": filter_risk_level,
         "parent": filter_parent,
         "labels": filter_labels,
         "assignees": filter_assignees,

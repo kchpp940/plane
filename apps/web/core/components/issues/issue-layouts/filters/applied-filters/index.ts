@@ -8,6 +8,7 @@ export * from "./date";
 export * from "./label";
 export * from "./members";
 export * from "./priority";
+export * from "./risk-level";
 export * from "./project";
 export * from "./module";
 export * from "./cycle";

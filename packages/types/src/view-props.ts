@@ -134,6 +134,7 @@ export interface IIssueFilterOptions {
   created_by?: string[] | null;
   labels?: string[] | null;
   priority?: string[] | null;
+  risk_level?: string[] | null;
   cycle?: string[] | null;
   module?: string[] | null;
   project?: string[] | null;
@@ -165,6 +166,7 @@ export interface IIssueDisplayProperties {
   labels?: boolean;
   key?: boolean;
   priority?: boolean;
+  risk_level?: boolean;
   state?: boolean;
   sub_issue_count?: boolean;
   link?: boolean;
