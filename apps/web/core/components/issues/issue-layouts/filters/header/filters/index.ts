@@ -10,7 +10,6 @@ export * from "./created-by";
 export * from "./due-date";
 export * from "./labels";
 export * from "./priority";
-export * from "./risk-level";
 export * from "./project";
 export * from "./start-date";
 export * from "./state-group";

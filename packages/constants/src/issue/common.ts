@@ -90,30 +90,6 @@ export const ISSUE_PRIORITIES: {
   },
 ];
 
-export type TIssueRiskLevels = "high" | "medium" | "low" | "none";
-
-export const ISSUE_RISK_LEVELS: {
-  key: TIssueRiskLevels;
-  title: string;
-}[] = [
-  {
-    key: "high",
-    title: "High Risk",
-  },
-  {
-    key: "medium",
-    title: "Medium Risk",
-  },
-  {
-    key: "low",
-    title: "Low Risk",
-  },
-  {
-    key: "none",
-    title: "No Risk",
-  },
-];
-
 export const DRAG_ALLOWED_GROUPS: TIssueGroupByOptions[] = [
   "state",
   "priority",
@@ -381,7 +357,6 @@ export const FILTER_TO_ISSUE_MAP: Partial<Record<keyof IIssueFilterOptions, keyo
   created_by: "created_by",
   labels: "label_ids",
   priority: "priority",
-  risk_level: "risk_level",
   cycle: "cycle_id",
   module: "module_ids",
   project: "project_id",

@@ -110,8 +110,6 @@ export interface IIssueActivity {
 
 export type TIssuePriorities = "urgent" | "high" | "medium" | "low" | "none";
 
-export type TIssueRiskLevels = "high" | "medium" | "low" | "none";
-
 export interface ViewFlags {
   enableQuickAdd: boolean;
   enableIssueCreation: boolean;

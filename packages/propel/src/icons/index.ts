@@ -54,7 +54,6 @@ export * from "./photo-filter-icon";
 export * from "./planned-icon";
 export * from "./priority-icon";
 export * from "./project";
-export * from "./risk-level-icon";
 export * from "./properties";
 export * from "./related-icon";
 export * from "./sans-serif-icon";

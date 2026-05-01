@@ -4,12 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useState, useEffect, useRef } from "react";
 import { observer } from "mobx-react";
 // i18n
 import { useTranslation } from "@plane/i18n";
 // ui
-import { TextArea } from "@plane/ui";
 import {
   CycleIcon,
   StatePropertyIcon,
@@ -22,8 +20,6 @@ import {
   UserCirclePropertyIcon,
   EstimatePropertyIcon,
   ParentPropertyIcon,
-  AtRiskIcon,
-  BlockedIcon,
 } from "@plane/propel/icons";
 import { cn, getDate, renderFormattedPayloadDate, shouldHighlightIssueDueDate } from "@plane/utils";
 // components
@@ -32,10 +28,7 @@ import { EstimateDropdown } from "@/components/dropdowns/estimate";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
-import { RiskLevelDropdown } from "@/components/dropdowns/risk-level";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
-// hooks
-import useDebounce from "@/hooks/use-debounce";
 // hooks
 import { useProjectEstimates } from "@/hooks/store/estimates";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -89,54 +82,6 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
   const maxDate = issue.target_date ? getDate(issue.target_date) : null;
   maxDate?.setDate(maxDate.getDate());
 
-  const [blockedReason, setBlockedReason] = useState<string>(issue.blocked_reason || "");
-  const blockedReasonRef = useRef<string>(blockedReason);
-  const hasUnsavedBlockedReason = useRef(false);
-  const debouncedBlockedReason = useDebounce(blockedReason, 1500);
-
-  useEffect(() => {
-    if (issue.blocked_reason !== blockedReasonRef.current) {
-      setBlockedReason(issue.blocked_reason || "");
-      blockedReasonRef.current = issue.blocked_reason || "";
-      hasUnsavedBlockedReason.current = false;
-    }
-  }, [issue.blocked_reason]);
-
-  useEffect(() => {
-    if (debouncedBlockedReason !== (issue.blocked_reason || "")) {
-      const trimmedReason = debouncedBlockedReason.trim();
-      issueOperations
-        .update(workspaceSlug, projectId, issueId, { blocked_reason: trimmedReason || null })
-        .finally(() => {
-          hasUnsavedBlockedReason.current = false;
-        });
-    }
-  }, [debouncedBlockedReason]);
-
-  useEffect(
-    () => () => {
-      if (hasUnsavedBlockedReason.current) {
-        const trimmedReason = blockedReasonRef.current.trim();
-        issueOperations
-          .update(workspaceSlug, projectId, issueId, { blocked_reason: trimmedReason || null })
-          .catch((error) => {
-            console.error("Failed to save blocked reason on unmount:", error);
-          });
-      }
-    },
-    []
-  );
-
-  const handleBlockedReasonChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      const newValue = e.target.value;
-      setBlockedReason(newValue);
-      blockedReasonRef.current = newValue;
-      hasUnsavedBlockedReason.current = true;
-    },
-    []
-  );
-
   return (
     <>
       <div className="flex h-full w-full flex-col items-center divide-y-2 divide-subtle-1 overflow-hidden">
@@ -187,37 +132,6 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
                 buttonClassName="size-full px-2 py-0.5 whitespace-nowrap [&_svg]:size-3.5"
               />
             </SidebarPropertyListItem>
-
-            <SidebarPropertyListItem icon={AtRiskIcon} label="Risk Level">
-              <RiskLevelDropdown
-                value={issue?.risk_level}
-                onChange={(val) => issueOperations.update(workspaceSlug, projectId, issueId, { risk_level: val })}
-                disabled={!isEditable}
-                buttonVariant="transparent-with-text"
-                className="h-7.5 w-full grow rounded-sm"
-                buttonContainerClassName="size-full text-left"
-                buttonClassName="size-full px-2 py-0.5 whitespace-nowrap [&_svg]:size-3.5"
-              />
-            </SidebarPropertyListItem>
-
-            <div className="mt-4">
-              <div className="flex items-center gap-2 px-1.5 mb-1.5">
-                <BlockedIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                <span className="text-caption-sm-regular text-secondary">Blocked Reason</span>
-              </div>
-              <TextArea
-                value={blockedReason}
-                onChange={handleBlockedReasonChange}
-                disabled={!isEditable}
-                placeholder="Describe why this issue is blocked..."
-                mode="transparent"
-                textAreaSize="sm"
-                className={cn(
-                  "min-h-[60px] resize-y text-left",
-                  !isEditable && "cursor-not-allowed opacity-60"
-                )}
-              />
-            </div>
 
             {createdByDetails && (
               <SidebarPropertyListItem icon={UserCirclePropertyIcon} label={t("common.created_by")}>
