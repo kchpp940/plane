@@ -3,5 +3,9 @@
   "version": "1.3.1",
   "private": true,
   "description": "API server powering Plane's backend",
-  "license": "AGPL-3.0"
+  "license": "AGPL-3.0",
+  "scripts": {
+    "check:issue-fields": "python plane/utils/validate_issue_fields.py",
+    "check:issue-fields:summary": "python plane/utils/validate_issue_fields.py --summary"
+  }
 }

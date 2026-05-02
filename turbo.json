@@ -46,7 +46,7 @@
       "outputs": ["storybook-static/**"]
     },
     "check": {
-      "dependsOn": ["check:format", "check:lint", "check:types"]
+      "dependsOn": ["check:format", "check:lint", "check:types", "check:issue-fields"]
     },
     "check:format": {
       "inputs": ["$TURBO_DEFAULT$"],
@@ -59,6 +59,11 @@
     "check:types": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
+      "outputs": []
+    },
+    "check:issue-fields": {
+      "cache": false,
+      "inputs": ["$TURBO_DEFAULT$"],
       "outputs": []
     },
     "clean": {

@@ -17,6 +17,7 @@
     "check:lint": "turbo run check:lint",
     "check:format": "turbo run check:format",
     "check:types": "turbo run check:types",
+    "check:issue-fields": "turbo run check:issue-fields",
     "prepare": "husky"
   },
   "devDependencies": {

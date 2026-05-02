@@ -5,7 +5,7 @@
  */
 
 export * from "./common";
+export * from "./field-contract";
 export * from "./filter";
 export * from "./layout";
 export * from "./modal";
-export * from "./properties";
