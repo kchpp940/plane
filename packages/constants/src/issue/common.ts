@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type {
+import {
   TIssueGroupByOptions,
   TIssueOrderByOptions,
   IIssueDisplayProperties,
@@ -12,6 +12,8 @@ import type {
   TIssue,
   EIssuesStoreType,
 } from "@plane/types";
+// Issue property metadata for unified mappings
+import { ISSUE_CORE_PROPERTIES } from "./properties";
 
 export const ALL_ISSUES = "All Issues";
 
@@ -37,19 +39,6 @@ export enum EIssueGroupByToServerOptions {
   "created_by" = "created_by",
   // eslint-disable-next-line @typescript-eslint/no-duplicate-enum-values
   "team_project" = "project_id",
-}
-
-export enum EIssueGroupBYServerToProperty {
-  "state_id" = "state_id",
-  "priority" = "priority",
-  "labels__id" = "label_ids",
-  "state__group" = "state__group",
-  "assignees__id" = "assignee_ids",
-  "cycle_id" = "cycle_id",
-  "issue_module__module_id" = "module_ids",
-  "target_date" = "target_date",
-  "project_id" = "project_id",
-  "created_by" = "created_by",
 }
 
 export enum EIssueCommentAccessSpecifier {
@@ -352,15 +341,16 @@ export const SPREADSHEET_PROPERTY_DETAILS: {
 };
 
 // Map filter keys to their corresponding issue property keys
+// Values are derived from ISSUE_CORE_PROPERTIES for consistency
 export const FILTER_TO_ISSUE_MAP: Partial<Record<keyof IIssueFilterOptions, keyof TIssue>> = {
-  assignees: "assignee_ids",
-  created_by: "created_by",
-  labels: "label_ids",
-  priority: "priority",
-  cycle: "cycle_id",
-  module: "module_ids",
-  project: "project_id",
-  state: "state_id",
-  issue_type: "type_id",
-  state_group: "state__group",
+  assignees: ISSUE_CORE_PROPERTIES.assignees.issueField,
+  created_by: ISSUE_CORE_PROPERTIES.created_by.issueField,
+  labels: ISSUE_CORE_PROPERTIES.labels.issueField,
+  priority: ISSUE_CORE_PROPERTIES.priority.issueField,
+  cycle: ISSUE_CORE_PROPERTIES.cycle.issueField,
+  module: ISSUE_CORE_PROPERTIES.module.issueField,
+  project: ISSUE_CORE_PROPERTIES.project.issueField,
+  state: ISSUE_CORE_PROPERTIES.state.issueField,
+  issue_type: ISSUE_CORE_PROPERTIES.issue_type.issueField,
+  state_group: ISSUE_CORE_PROPERTIES["state_detail.group"].issueField,
 } as const;

@@ -4,7 +4,9 @@
 
 import re
 import uuid
+from dataclasses import dataclass
 from datetime import timedelta
+from typing import Any, Callable, Dict, List, Optional
 
 from django.utils import timezone
 
@@ -12,7 +14,6 @@ from django.utils import timezone
 pattern = re.compile(r"\d+_(weeks|months)$")
 
 
-# check the valid uuids
 def filter_valid_uuids(uuid_list):
     valid_uuids = []
     for uuid_str in uuid_list:
@@ -20,12 +21,10 @@ def filter_valid_uuids(uuid_list):
             uuid_obj = uuid.UUID(uuid_str)
             valid_uuids.append(uuid_obj)
         except ValueError:
-            # ignore the invalid uuids
             pass
     return valid_uuids
 
 
-# Get the 2_weeks, 3_months
 def string_date_filter(issue_filter, duration, subsequent, term, date_filter, offset):
     now = timezone.now().date()
     if term == "months":
@@ -53,9 +52,6 @@ def string_date_filter(issue_filter, duration, subsequent, term, date_filter, of
 
 
 def date_filter(issue_filter, date_term, queries):
-    """
-    Handle all date filters
-    """
     for query in queries:
         date_query = query.split(";")
         if date_query:
@@ -81,132 +77,150 @@ def date_filter(issue_filter, date_term, queries):
                 issue_filter[f"{date_term}__contains"] = date_query[0]
 
 
-def filter_state(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        states = [item for item in params.get("state").split(",") if item != "null"]
-        states = filter_valid_uuids(states)
-        if len(states) and "" not in states:
-            issue_filter[f"{prefix}state__in"] = states
-    else:
-        if params.get("state", None) and len(params.get("state")) and params.get("state") != "null":
-            issue_filter[f"{prefix}state__in"] = params.get("state")
-    return issue_filter
+@dataclass
+class FilterConfig:
+    param_name: str
+    lookup_path: str
+    is_uuid: bool = False
+    supports_null: bool = False
+    null_lookup: Optional[str] = None
+    extra_filters: Optional[Dict[str, Any]] = None
+    custom_handler: Optional[Callable] = None
 
 
-def filter_state_group(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        state_group = [item for item in params.get("state_group").split(",") if item != "null"]
-        if len(state_group) and "" not in state_group:
-            issue_filter[f"{prefix}state__group__in"] = state_group
-    else:
-        if params.get("state_group", None) and len(params.get("state_group")) and params.get("state_group") != "null":
-            issue_filter[f"{prefix}state__group__in"] = params.get("state_group")
-    return issue_filter
+def create_generic_filter(config: FilterConfig) -> Callable:
+    def filter_func(params, issue_filter, method, prefix=""):
+        if config.custom_handler:
+            return config.custom_handler(params, issue_filter, method, prefix)
+
+        lookup_key = f"{prefix}{config.lookup_path}"
+
+        if method == "GET":
+            raw_values = [item for item in params.get(config.param_name).split(",") if item != "null"]
+
+            if config.supports_null and "None" in raw_values:
+                null_key = config.null_lookup or f"{lookup_key}__isnull"
+                issue_filter[f"{prefix}{null_key}"] = True
+
+            if config.is_uuid:
+                values = filter_valid_uuids(raw_values)
+            else:
+                values = raw_values
+
+            if len(values) and "" not in values:
+                issue_filter[f"{lookup_key}__in"] = values
+        else:
+            param_value = params.get(config.param_name, None)
+            if param_value and len(param_value) and param_value != "null":
+                issue_filter[f"{lookup_key}__in"] = param_value
+
+        if config.extra_filters:
+            for key, value in config.extra_filters.items():
+                issue_filter[f"{prefix}{key}"] = value
+
+        return issue_filter
+
+    return filter_func
 
 
-def filter_estimate_point(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        estimate_points = [item for item in params.get("estimate_point").split(",") if item != "null"]
-        if len(estimate_points) and "" not in estimate_points:
-            issue_filter[f"{prefix}estimate_point__in"] = estimate_points
-    else:
-        if (
-            params.get("estimate_point", None)
-            and len(params.get("estimate_point"))
-            and params.get("estimate_point") != "null"
-        ):
-            issue_filter[f"{prefix}estimate_point__in"] = params.get("estimate_point")
-    return issue_filter
+FILTER_CONFIGS: List[FilterConfig] = [
+    FilterConfig(
+        param_name="state",
+        lookup_path="state",
+        is_uuid=True,
+    ),
+    FilterConfig(
+        param_name="state_group",
+        lookup_path="state__group",
+    ),
+    FilterConfig(
+        param_name="estimate_point",
+        lookup_path="estimate_point",
+        is_uuid=True,
+    ),
+    FilterConfig(
+        param_name="priority",
+        lookup_path="priority",
+    ),
+    FilterConfig(
+        param_name="parent",
+        lookup_path="parent",
+        is_uuid=True,
+        supports_null=True,
+        null_lookup="parent__isnull",
+    ),
+    FilterConfig(
+        param_name="labels",
+        lookup_path="labels",
+        is_uuid=True,
+        supports_null=True,
+        null_lookup="labels__isnull",
+        extra_filters={"label_issue__deleted_at__isnull": True},
+    ),
+    FilterConfig(
+        param_name="assignees",
+        lookup_path="assignees",
+        is_uuid=True,
+        supports_null=True,
+        null_lookup="assignees__isnull",
+        extra_filters={"issue_assignee__deleted_at__isnull": True},
+    ),
+    FilterConfig(
+        param_name="mentions",
+        lookup_path="issue_mention__mention__id",
+        is_uuid=True,
+    ),
+    FilterConfig(
+        param_name="created_by",
+        lookup_path="created_by",
+        is_uuid=True,
+        supports_null=True,
+        null_lookup="created_by__isnull",
+    ),
+    FilterConfig(
+        param_name="logged_by",
+        lookup_path="logged_by",
+        is_uuid=True,
+        supports_null=True,
+        null_lookup="logged_by__isnull",
+    ),
+    FilterConfig(
+        param_name="project",
+        lookup_path="project",
+        is_uuid=True,
+    ),
+    FilterConfig(
+        param_name="cycle",
+        lookup_path="issue_cycle__cycle_id",
+        is_uuid=True,
+        supports_null=True,
+        null_lookup="issue_cycle__cycle_id__isnull",
+        extra_filters={"issue_cycle__deleted_at__isnull": True},
+    ),
+    FilterConfig(
+        param_name="module",
+        lookup_path="issue_module__module_id",
+        is_uuid=True,
+        supports_null=True,
+        null_lookup="issue_module__module_id__isnull",
+        extra_filters={"issue_module__deleted_at__isnull": True},
+    ),
+    FilterConfig(
+        param_name="subscriber",
+        lookup_path="issue_subscribers__subscriber_id",
+        is_uuid=True,
+        extra_filters={"issue_subscribers__deleted_at__isnull": True},
+    ),
+]
 
 
-def filter_priority(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        priorities = [item for item in params.get("priority").split(",") if item != "null"]
-        if len(priorities) and "" not in priorities:
-            issue_filter[f"{prefix}priority__in"] = priorities
-    else:
-        if params.get("priority", None) and len(params.get("priority")) and params.get("priority") != "null":
-            issue_filter[f"{prefix}priority__in"] = params.get("priority")
-    return issue_filter
-
-
-def filter_parent(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        parents = [item for item in params.get("parent").split(",") if item != "null"]
-        if "None" in parents:
-            issue_filter[f"{prefix}parent__isnull"] = True
-        parents = filter_valid_uuids(parents)
-        if len(parents) and "" not in parents:
-            issue_filter[f"{prefix}parent__in"] = parents
-    else:
-        if params.get("parent", None) and len(params.get("parent")) and params.get("parent") != "null":
-            issue_filter[f"{prefix}parent__in"] = params.get("parent")
-    return issue_filter
-
-
-def filter_labels(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        labels = [item for item in params.get("labels").split(",") if item != "null"]
-        if "None" in labels:
-            issue_filter[f"{prefix}labels__isnull"] = True
-        labels = filter_valid_uuids(labels)
-        if len(labels) and "" not in labels:
-            issue_filter[f"{prefix}labels__in"] = labels
-    else:
-        if params.get("labels", None) and len(params.get("labels")) and params.get("labels") != "null":
-            issue_filter[f"{prefix}labels__in"] = params.get("labels")
-    issue_filter[f"{prefix}label_issue__deleted_at__isnull"] = True
-    return issue_filter
-
-
-def filter_assignees(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        assignees = [item for item in params.get("assignees").split(",") if item != "null"]
-        if "None" in assignees:
-            issue_filter[f"{prefix}assignees__isnull"] = True
-        assignees = filter_valid_uuids(assignees)
-        if len(assignees) and "" not in assignees:
-            issue_filter[f"{prefix}assignees__in"] = assignees
-    else:
-        if params.get("assignees", None) and len(params.get("assignees")) and params.get("assignees") != "null":
-            issue_filter[f"{prefix}assignees__in"] = params.get("assignees")
-    issue_filter[f"{prefix}issue_assignee__deleted_at__isnull"] = True
-    return issue_filter
-
-
-def filter_mentions(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        mentions = [item for item in params.get("mentions").split(",") if item != "null"]
-        mentions = filter_valid_uuids(mentions)
-        if len(mentions) and "" not in mentions:
-            issue_filter[f"{prefix}issue_mention__mention__id__in"] = mentions
-    else:
-        if params.get("mentions", None) and len(params.get("mentions")) and params.get("mentions") != "null":
-            issue_filter[f"{prefix}issue_mention__mention__id__in"] = params.get("mentions")
-    return issue_filter
-
-
-def filter_created_by(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        created_bys = [item for item in params.get("created_by").split(",") if item != "null"]
-        if "None" in created_bys:
-            issue_filter[f"{prefix}created_by__isnull"] = True
-        created_bys = filter_valid_uuids(created_bys)
-        if len(created_bys) and "" not in created_bys:
-            issue_filter[f"{prefix}created_by__in"] = created_bys
-    else:
-        if params.get("created_by", None) and len(params.get("created_by")) and params.get("created_by") != "null":
-            issue_filter[f"{prefix}created_by__in"] = params.get("created_by")
-    return issue_filter
-
-
-def filter_name(params, issue_filter, method, prefix=""):
+def _filter_name(params, issue_filter, method, prefix=""):
     if params.get("name", "") != "":
         issue_filter[f"{prefix}name__icontains"] = params.get("name")
     return issue_filter
 
 
-def filter_created_at(params, issue_filter, method, prefix=""):
+def _filter_created_at(params, issue_filter, method, prefix=""):
     if method == "GET":
         created_ats = params.get("created_at").split(",")
         if len(created_ats) and "" not in created_ats:
@@ -225,7 +239,7 @@ def filter_created_at(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_updated_at(params, issue_filter, method, prefix=""):
+def _filter_updated_at(params, issue_filter, method, prefix=""):
     if method == "GET":
         updated_ats = params.get("updated_at").split(",")
         if len(updated_ats) and "" not in updated_ats:
@@ -244,7 +258,7 @@ def filter_updated_at(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_start_date(params, issue_filter, method, prefix=""):
+def _filter_start_date(params, issue_filter, method, prefix=""):
     if method == "GET":
         start_dates = params.get("start_date").split(",")
         if len(start_dates) and "" not in start_dates:
@@ -259,7 +273,7 @@ def filter_start_date(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_target_date(params, issue_filter, method, prefix=""):
+def _filter_target_date(params, issue_filter, method, prefix=""):
     if method == "GET":
         target_dates = params.get("target_date").split(",")
         if len(target_dates) and "" not in target_dates:
@@ -274,7 +288,7 @@ def filter_target_date(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_completed_at(params, issue_filter, method, prefix=""):
+def _filter_completed_at(params, issue_filter, method, prefix=""):
     if method == "GET":
         completed_ats = params.get("completed_at").split(",")
         if len(completed_ats) and "" not in completed_ats:
@@ -293,7 +307,7 @@ def filter_completed_at(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_issue_state_type(params, issue_filter, method, prefix=""):
+def _filter_issue_state_type(params, issue_filter, method, prefix=""):
     type = params.get("type", "all")
     group = ["backlog", "unstarted", "started", "completed", "cancelled"]
     if type == "backlog":
@@ -305,49 +319,7 @@ def filter_issue_state_type(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_project(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        projects = [item for item in params.get("project").split(",") if item != "null"]
-        projects = filter_valid_uuids(projects)
-        if len(projects) and "" not in projects:
-            issue_filter[f"{prefix}project__in"] = projects
-    else:
-        if params.get("project", None) and len(params.get("project")) and params.get("project") != "null":
-            issue_filter[f"{prefix}project__in"] = params.get("project")
-    return issue_filter
-
-
-def filter_cycle(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        cycles = [item for item in params.get("cycle").split(",") if item != "null"]
-        if "None" in cycles:
-            issue_filter[f"{prefix}issue_cycle__cycle_id__isnull"] = True
-        cycles = filter_valid_uuids(cycles)
-        if len(cycles) and "" not in cycles:
-            issue_filter[f"{prefix}issue_cycle__cycle_id__in"] = cycles
-    else:
-        if params.get("cycle", None) and len(params.get("cycle")) and params.get("cycle") != "null":
-            issue_filter[f"{prefix}issue_cycle__cycle_id__in"] = params.get("cycle")
-    issue_filter[f"{prefix}issue_cycle__deleted_at__isnull"] = True
-    return issue_filter
-
-
-def filter_module(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        modules = [item for item in params.get("module").split(",") if item != "null"]
-        if "None" in modules:
-            issue_filter[f"{prefix}issue_module__module_id__isnull"] = True
-        modules = filter_valid_uuids(modules)
-        if len(modules) and "" not in modules:
-            issue_filter[f"{prefix}issue_module__module_id__in"] = modules
-    else:
-        if params.get("module", None) and len(params.get("module")) and params.get("module") != "null":
-            issue_filter[f"{prefix}issue_module__module_id__in"] = params.get("module")
-    issue_filter[f"{prefix}issue_module__deleted_at__isnull"] = True
-    return issue_filter
-
-
-def filter_intake_status(params, issue_filter, method, prefix=""):
+def _filter_intake_status(params, issue_filter, method, prefix=""):
     if method == "GET":
         status = [item for item in params.get("intake_status").split(",") if item != "null"]
         if len(status) and "" not in status:
@@ -362,7 +334,7 @@ def filter_intake_status(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_inbox_status(params, issue_filter, method, prefix=""):
+def _filter_inbox_status(params, issue_filter, method, prefix=""):
     if method == "GET":
         status = [item for item in params.get("inbox_status").split(",") if item != "null"]
         if len(status) and "" not in status:
@@ -377,7 +349,7 @@ def filter_inbox_status(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_sub_issue_toggle(params, issue_filter, method, prefix=""):
+def _filter_sub_issue_toggle(params, issue_filter, method, prefix=""):
     if method == "GET":
         sub_issue = params.get("sub_issue", "false")
         if sub_issue == "false":
@@ -389,21 +361,7 @@ def filter_sub_issue_toggle(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_subscribed_issues(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        subscribers = [item for item in params.get("subscriber").split(",") if item != "null"]
-        subscribers = filter_valid_uuids(subscribers)
-        if len(subscribers) and "" not in subscribers:
-            issue_filter[f"{prefix}issue_subscribers__subscriber_id__in"] = subscribers
-    else:
-        if params.get("subscriber", None) and len(params.get("subscriber")) and params.get("subscriber") != "null":
-            issue_filter[f"{prefix}issue_subscribers__subscriber_id__in"] = params.get("subscriber")
-    issue_filter[f"{prefix}issue_subscribers__deleted_at__isnull"] = True
-
-    return issue_filter
-
-
-def filter_start_target_date_issues(params, issue_filter, method, prefix=""):
+def _filter_start_target_date_issues(params, issue_filter, method, prefix=""):
     start_target_date = params.get("start_target_date", "false")
     if start_target_date == "true":
         issue_filter[f"{prefix}target_date__isnull"] = False
@@ -411,53 +369,60 @@ def filter_start_target_date_issues(params, issue_filter, method, prefix=""):
     return issue_filter
 
 
-def filter_logged_by(params, issue_filter, method, prefix=""):
-    if method == "GET":
-        logged_bys = [item for item in params.get("logged_by").split(",") if item != "null"]
-        if "None" in logged_bys:
-            issue_filter[f"{prefix}logged_by__isnull"] = True
-        logged_bys = filter_valid_uuids(logged_bys)
-        if len(logged_bys) and "" not in logged_bys:
-            issue_filter[f"{prefix}logged_by__in"] = logged_bys
-    else:
-        if params.get("logged_by", None) and len(params.get("logged_by")) and params.get("logged_by") != "null":
-            issue_filter[f"{prefix}logged_by__in"] = params.get("logged_by")
-    return issue_filter
+ISSUE_FILTER_REGISTRY: Dict[str, Callable] = {}
+
+for config in FILTER_CONFIGS:
+    ISSUE_FILTER_REGISTRY[config.param_name] = create_generic_filter(config)
+
+CUSTOM_FILTERS: Dict[str, Callable] = {
+    "name": _filter_name,
+    "created_at": _filter_created_at,
+    "updated_at": _filter_updated_at,
+    "start_date": _filter_start_date,
+    "target_date": _filter_target_date,
+    "completed_at": _filter_completed_at,
+    "type": _filter_issue_state_type,
+    "intake_status": _filter_intake_status,
+    "inbox_status": _filter_inbox_status,
+    "sub_issue": _filter_sub_issue_toggle,
+    "start_target_date": _filter_start_target_date_issues,
+}
+
+ISSUE_FILTER_REGISTRY.update(CUSTOM_FILTERS)
 
 
 def issue_filters(query_params, method, prefix=""):
     issue_filter = {}
 
-    ISSUE_FILTER = {
-        "state": filter_state,
-        "state_group": filter_state_group,
-        "estimate_point": filter_estimate_point,
-        "priority": filter_priority,
-        "parent": filter_parent,
-        "labels": filter_labels,
-        "assignees": filter_assignees,
-        "mentions": filter_mentions,
-        "created_by": filter_created_by,
-        "logged_by": filter_logged_by,
-        "name": filter_name,
-        "created_at": filter_created_at,
-        "updated_at": filter_updated_at,
-        "start_date": filter_start_date,
-        "target_date": filter_target_date,
-        "completed_at": filter_completed_at,
-        "type": filter_issue_state_type,
-        "project": filter_project,
-        "cycle": filter_cycle,
-        "module": filter_module,
-        "intake_status": filter_intake_status,
-        "inbox_status": filter_inbox_status,
-        "sub_issue": filter_sub_issue_toggle,
-        "subscriber": filter_subscribed_issues,
-        "start_target_date": filter_start_target_date_issues,
-    }
-
-    for key, value in ISSUE_FILTER.items():
+    for key, func in ISSUE_FILTER_REGISTRY.items():
         if key in query_params:
-            func = value
             func(query_params, issue_filter, method, prefix)
+
     return issue_filter
+
+
+filter_state = ISSUE_FILTER_REGISTRY["state"]
+filter_state_group = ISSUE_FILTER_REGISTRY["state_group"]
+filter_estimate_point = ISSUE_FILTER_REGISTRY["estimate_point"]
+filter_priority = ISSUE_FILTER_REGISTRY["priority"]
+filter_parent = ISSUE_FILTER_REGISTRY["parent"]
+filter_labels = ISSUE_FILTER_REGISTRY["labels"]
+filter_assignees = ISSUE_FILTER_REGISTRY["assignees"]
+filter_mentions = ISSUE_FILTER_REGISTRY["mentions"]
+filter_created_by = ISSUE_FILTER_REGISTRY["created_by"]
+filter_logged_by = ISSUE_FILTER_REGISTRY["logged_by"]
+filter_name = ISSUE_FILTER_REGISTRY["name"]
+filter_created_at = ISSUE_FILTER_REGISTRY["created_at"]
+filter_updated_at = ISSUE_FILTER_REGISTRY["updated_at"]
+filter_start_date = ISSUE_FILTER_REGISTRY["start_date"]
+filter_target_date = ISSUE_FILTER_REGISTRY["target_date"]
+filter_completed_at = ISSUE_FILTER_REGISTRY["completed_at"]
+filter_issue_state_type = ISSUE_FILTER_REGISTRY["type"]
+filter_project = ISSUE_FILTER_REGISTRY["project"]
+filter_cycle = ISSUE_FILTER_REGISTRY["cycle"]
+filter_module = ISSUE_FILTER_REGISTRY["module"]
+filter_intake_status = ISSUE_FILTER_REGISTRY["intake_status"]
+filter_inbox_status = ISSUE_FILTER_REGISTRY["inbox_status"]
+filter_sub_issue_toggle = ISSUE_FILTER_REGISTRY["sub_issue"]
+filter_subscribed_issues = ISSUE_FILTER_REGISTRY["subscriber"]
+filter_start_target_date_issues = ISSUE_FILTER_REGISTRY["start_target_date"]

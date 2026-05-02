@@ -319,14 +319,8 @@ export const getGroupedWorkItemIds = (
 
   // Get the default key for the group by key
   const getDefaultGroupKey = (groupByKey: TIssueGroupByOptions) => {
-    switch (groupByKey) {
-      case "state_detail.group":
-        return "state__group";
-      case null:
-        return null;
-      default:
-        return ISSUE_GROUP_BY_KEY[groupByKey];
-    }
+    if (groupByKey === null) return null;
+    return ISSUE_GROUP_BY_KEY[groupByKey];
   };
 
   // Group work items

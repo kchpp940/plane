@@ -16,6 +16,8 @@ import { useTranslation } from "@plane/i18n";
 import { LinkIcon, StartDatePropertyIcon, ViewsIcon, DueDatePropertyIcon } from "@plane/propel/icons";
 import { Tooltip } from "@plane/propel/tooltip";
 import type { TIssue, IIssueDisplayProperties, TIssuePriorities } from "@plane/types";
+// Issue property metadata for consistency verification
+import { ISSUE_CORE_PROPERTIES } from "@plane/constants";
 // ui
 import {
   cn,
@@ -57,6 +59,37 @@ export interface IIssueProperties {
   activeLayout: string;
   isEpic?: boolean;
 }
+
+// ============================================
+// Issue Property Metadata Consistency Check
+// ============================================
+// These compile-time assertions ensure that:
+// 1. Update field names match ISSUE_CORE_PROPERTIES
+// 2. Display property keys match ISSUE_CORE_PROPERTIES
+// If metadata changes, these assertions will fail at compile time.
+
+// Update field consistency verification
+const _VERIFY_STATE_FIELD: typeof ISSUE_CORE_PROPERTIES.state.issueField = "state_id";
+const _VERIFY_PRIORITY_FIELD: typeof ISSUE_CORE_PROPERTIES.priority.issueField = "priority";
+const _VERIFY_LABELS_FIELD: typeof ISSUE_CORE_PROPERTIES.labels.issueField = "label_ids";
+const _VERIFY_ASSIGNEES_FIELD: typeof ISSUE_CORE_PROPERTIES.assignees.issueField = "assignee_ids";
+const _VERIFY_ESTIMATE_FIELD: typeof ISSUE_CORE_PROPERTIES.estimate_point.issueField = "estimate_point";
+
+// Display property consistency verification
+const _VERIFY_STATE_DISPLAY_KEY: typeof ISSUE_CORE_PROPERTIES.state.displayKey = "state";
+const _VERIFY_PRIORITY_DISPLAY_KEY: typeof ISSUE_CORE_PROPERTIES.priority.displayKey = "priority";
+const _VERIFY_LABELS_DISPLAY_KEY: typeof ISSUE_CORE_PROPERTIES.labels.displayKey = "labels";
+const _VERIFY_ASSIGNEE_DISPLAY_KEY: typeof ISSUE_CORE_PROPERTIES.assignees.displayKey = "assignee";
+const _VERIFY_ESTIMATE_DISPLAY_KEY: typeof ISSUE_CORE_PROPERTIES.estimate_point.displayKey = "estimate";
+
+// Keep TypeScript happy about unused variables
+void [
+  _VERIFY_STATE_FIELD, _VERIFY_PRIORITY_FIELD, _VERIFY_LABELS_FIELD,
+  _VERIFY_ASSIGNEES_FIELD, _VERIFY_ESTIMATE_FIELD,
+  _VERIFY_STATE_DISPLAY_KEY, _VERIFY_PRIORITY_DISPLAY_KEY,
+  _VERIFY_LABELS_DISPLAY_KEY, _VERIFY_ASSIGNEE_DISPLAY_KEY,
+  _VERIFY_ESTIMATE_DISPLAY_KEY,
+];
 
 export const IssueProperties = observer(function IssueProperties(props: IIssueProperties) {
   const { issue, updateIssue, displayProperties, isReadOnly, className, isEpic = false } = props;

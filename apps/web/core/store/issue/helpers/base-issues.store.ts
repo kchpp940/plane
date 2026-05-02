@@ -116,7 +116,7 @@ export interface IBaseIssuesStore {
 export const ISSUE_GROUP_BY_KEY: Record<TIssueDisplayFilterOptions, keyof TIssue> = {
   project: "project_id",
   state: "state_id",
-  "state_detail.group": "state_id", // state_detail.group is only being used for state_group display,
+  "state_detail.group": "state__group",
   priority: "priority",
   labels: "label_ids",
   created_by: "created_by",
